@@ -357,6 +357,66 @@ done
 assert_eq "0" "$dup" "id 唯一"
 
 # ─────────────────────────────────────────────
+#  config_alacritty.sh（真实执行，不桩化）
+# ─────────────────────────────────────────────
+reset_suite "config_alacritty.sh"
+
+CONFIG_SH="$ROOT_DIR/shell/config_alacritty.sh"
+run_config() {
+    local cfg_dir cfg_file zp
+    cfg_dir=$(mktemp -d "$WORK_ROOT/config.XXXXXX")
+    cfg_file="$cfg_dir/alacritty/alacritty.toml"
+    # 默认创建 stub zellij；调用者可通过 ZELLIJ_PATH 环境变量覆盖
+    if [ -z "${ZELLIJ_PATH:-}" ]; then
+        mkdir -p "$cfg_dir/stub-zellij-dir"
+        touch "$cfg_dir/stub-zellij-dir/zellij" && chmod +x "$cfg_dir/stub-zellij-dir/zellij"
+        zp="$cfg_dir/stub-zellij-dir/zellij"
+    else
+        zp="$ZELLIJ_PATH"
+    fi
+    XDG_CONFIG_HOME="$cfg_dir" ZELLIJ_PATH="$zp" bash "$CONFIG_SH" "$@" >/dev/null 2>&1
+    cat "$cfg_file" 2>/dev/null || echo "FILE_NOT_FOUND"
+}
+
+# 默认（无参数）：使用 monospace + bash
+conf=$(run_config)
+assert_contains "$conf" 'family = "monospace"'      "默认字体 monospace"
+assert_contains "$conf" 'program = "bash"'          "默认 shell bash"
+assert_fails  "默认无 zellij args" grep -q 'args = \[' <<< "$conf"
+
+# 指定 font：使用 JetBrainsMono
+conf=$(run_config font)
+assert_contains "$conf" 'family = "JetBrainsMono Nerd Font Mono"' "font 参数生效"
+assert_contains "$conf" 'program = "bash"'                       "font 不影响 shell"
+
+# 指定 zellij：shell 设为 zellij
+conf=$(run_config zellij)
+assert_contains "$conf" '/zellij' "zellij 参数生效（路径含 zellij）"
+assert_fails  "zellij 无 args 行" grep -q 'args = \[' <<< "$conf"
+assert_contains "$conf" 'program = "'  "zellij 使用 path 值"
+
+# zellij 二进制不存在时 fallback 到 bash
+conf=$(ZELLIJ_PATH=/nonexistent/zellij run_config zellij)
+assert_contains "$conf" 'program = "bash"' "zellij 二进制缺失时 fallback 到 bash"
+
+# font + zellij 组合
+conf=$(run_config font zellij)
+assert_contains "$conf" 'family = "JetBrainsMono Nerd Font Mono"' "组合: 字体正确"
+assert_contains "$conf" '/zellij' "组合: shell 正确"
+
+# SHELL_TYPE 环境变量
+conf=$(SHELL_TYPE=zsh run_config)
+assert_contains "$conf" 'program = "zsh"' "SHELL_TYPE=zsh 生效"
+
+# 完整配置关键字段
+conf=$(run_config font)
+assert_contains "$conf" 'live_config_reload = true' "general 段存在"
+assert_contains "$conf" 'opacity = 0.92'            "window 段存在"
+assert_contains "$conf" 'size = 18.0'              "font size 存在"
+assert_contains "$conf" 'background = "0x1e1e2e"'   "颜色存在"
+assert_contains "$conf" 'history = 100000'          "scrolling 存在"
+
+# ─────────────────────────────────────────────
 #  报告
 # ─────────────────────────────────────────────
 TOTAL=$((PASS + FAIL))

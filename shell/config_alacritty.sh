@@ -44,12 +44,13 @@ else
     FONT_FAMILY='monospace'
 fi
 
-# 启动 shell：选中 zellij 才挂到 zellij
+# 启动 shell：选中 zellij 则设为 login shell
 if $USE_ZELLIJ && [ -x "$ZELLIJ_PATH" ]; then
     SHELL_PROGRAM="$ZELLIJ_PATH"
-    SHELL_ARGS_LINE='args = ["-c", "'"$ZELLIJ_PATH"'"]'
+    SHELL_ARGS_LINE=""
 else
-    SHELL_PROGRAM='bash'
+    # 使用 $SHELL_TYPE（通过 env 传入），默认 bash
+    SHELL_PROGRAM="${SHELL_TYPE:-bash}"
     SHELL_ARGS_LINE=""
 fi
 
@@ -93,7 +94,6 @@ BEGIN {
     print ""
     print "[selection]"
     print "save_to_clipboard = true      # 选中即自动复制到剪贴板"
-    print "copy_clipboard = \"system\"      # 复制目标：system / primary"
     print ""
     print "[mouse]"
     print "bindings = ["

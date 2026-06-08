@@ -241,7 +241,7 @@ _menu_fzf() {
     local picked
     picked=$(printf '%s\n' "$input" | fzf -m --sync \
         --style full \
-        --height=80% \
+        --height ~100% \
         --padding 0,0 \
         --list-label ' 💡 fzf 菜单模式（可用 --simple-menu 切换到简单菜单） ' \
         --with-nth=2.. \
